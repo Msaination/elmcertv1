@@ -1,0 +1,17 @@
+{
+    "chat.tools.terminal.autoApprove": {
+        "git rev-parse": true,
+        "/^ls -la blueprint/\\.state; ls \\.agents/skills/blueprint-doctor/scripts/ 2>/dev/null; node \\.agents/skills/blueprint-doctor/scripts/run-state\\.mjs start --command onboard --summary \"Onboard setup blocked: workspace is not a Git repository\" --boundary local-only$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^node \\.agents/skills/blueprint-doctor/scripts/run-state\\.mjs update --status blocked --resume onboard --summary \"Workspace is not a Git repository; initialize Git then rerun /onboard\"$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^cd \"/Users/mac/Documents/WEB DEV/ELM/ELM Certificate\" && python3 - <<'PY'\nfrom PIL import Image\nimport random, string\nu=''\\.join\\(random\\.choices\\(string\\.ascii_lowercase,k=8\\)\\)\nt=Image\\.open\\('blueprint/references/template\\.jpg'\\)\\.convert\\('RGB'\\)\nt\\.crop\\(\\(900,0,1700,700\\)\\)\\.save\\(f'\\.tmpimg/D_\\{u\\}\\.png'\\)\nprint\\(f'D_\\{u\\}\\.png'\\)\nPY$/": {
+            "approve": true,
+            "matchCommandLine": true
+        }
+    }
+}
