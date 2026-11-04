@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 
 import { getBrowser } from "@/lib/browser";
+import { createCertificatePdf } from "@/lib/pdf";
 
 const EXPORT_FORMATS = ["png", "pdf"] as const;
 type ExportFormat = (typeof EXPORT_FORMATS)[number];
@@ -19,7 +20,10 @@ async function renderPlatePage(url: string) {
   await page.setViewport({ width: 900, height: 1400, deviceScaleFactor: PNG_SCALE });
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30_000 });
   await page.waitForSelector(PLATE_SELECTOR, { timeout: 30_000 });
-  await page.evaluate(() => document.fonts.ready);
+  // Wait for webfonts (Poppins) so the capture uses the same faces as the preview.
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
 
   return page;
 }
@@ -42,7 +46,12 @@ export async function GET(
     const plate = await page.$(PLATE_SELECTOR);
     if (!plate) return new Response("Certificate not found", { status: 500 });
 
-    const file = format === "png" ? await plate.screenshot({ type: "png" }) : await renderPdf(page);
+    // The PDF embeds the rendered plate as an image so every viewer
+    // (macOS Preview, mobile) sees exactly the same pixels as the PNG.
+    const file =
+      format === "png"
+        ? await plate.screenshot({ type: "png" })
+        : createCertificatePdf(await plate.screenshot({ type: "jpeg", quality: 95 }));
 
     return new Response(new Uint8Array(file), {
       headers: {
@@ -54,23 +63,4 @@ export async function GET(
   } finally {
     await page.close();
   }
-}
-
-async function renderPdf(page: Awaited<ReturnType<typeof renderPlatePage>>): Promise<Uint8Array> {
-  await page.addStyleTag({
-    content: `
-      @page { size: A4 portrait; margin: 0; }
-      .print-page { display: block; }
-      .print-page .cert-plate { width: 210mm; max-width: none; }
-    `,
-  });
-
-  const pdf = await page.pdf({
-    format: "A4",
-    printBackground: true,
-    preferCSSPageSize: true,
-    margin: { top: 0, right: 0, bottom: 0, left: 0 },
-  });
-
-  return pdf;
 }
