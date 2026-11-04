@@ -42,3 +42,6 @@ next-env.d.ts
 
 # puppeteer chromium cache
 .cache
+
+# proposal build scratch
+.proposal/venv/
