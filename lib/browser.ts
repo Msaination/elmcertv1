@@ -8,6 +8,14 @@ let browserPromise: Promise<Browser> | null = null;
 export function getBrowser(): Promise<Browser> {
   browserPromise ??= puppeteer
     .launch({ headless: true, args: LAUNCH_FLAGS })
+    .then((browser) => {
+      // Drop the cached instance if Chrome dies, so the next request relaunches it.
+      const forget = () => {
+        browserPromise = null;
+      };
+      browser.on("disconnected", forget);
+      return browser;
+    })
     .catch((error: unknown) => {
       browserPromise = null;
       throw error;
