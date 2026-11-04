@@ -2,7 +2,7 @@
   container-type: inline-size;
   position: relative;
   width: 100%;
-  max-width: 620px;
+  max-width: 860px;
   aspect-ratio: 3712 / 5250;
   background-color: #ffffff;
   background-image: url("/certificate-bg.png");
@@ -30,7 +30,16 @@
 }
 
 .print-page .cert-plate {
+  width: 620px;
+  max-width: none;
   box-shadow: none;
+}
+
+/* Stacked layouts size the plate to the viewport so it stays glanceable. */
+@media (max-width: 1023px) {
+  .cert-plate {
+    max-width: min(100%, calc((100dvh - 13rem) * 0.70705));
+  }
 }
 
 .cert-logo {
@@ -58,22 +67,22 @@
 .cert-title {
   left: 0;
   right: 0;
-  font-family: var(--font-serif);
-  font-weight: 700;
+  font-family: var(--font-title);
+  font-weight: 600;
   line-height: 1;
-  letter-spacing: 0.04em;
-  text-indent: 0.04em;
+  letter-spacing: -0.01em;
+  text-indent: 0;
   color: #005826;
 }
 
 .cert-title-line1 {
-  top: 17.44%;
-  font-size: 6.15cqw;
+  top: 17.9%;
+  font-size: 4.8cqw;
 }
 
 .cert-title-line2 {
-  top: 22.62%;
-  font-size: 6.15cqw;
+  top: 22.6%;
+  font-size: 4.8cqw;
 }
 
 .cert-awarded {
@@ -158,9 +167,8 @@
   text-align: center;
   color: #dde9e2;
   -webkit-text-stroke: 1px rgba(0, 88, 38, 0.28);
-  text-shadow:
-    0 0.25cqw 0.4cqw rgba(45, 52, 47, 0.35),
-    0 0.55cqw 1cqw rgba(45, 52, 47, 0.22);
+  /* Crisp offset shadow: no blur, so print and PDF rasterizers cannot band it. */
+  text-shadow: 0.06em 0.06em 0 rgba(45, 52, 47, 0.18);
   paint-order: stroke fill;
   pointer-events: none;
 }
