@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useEffect, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 
 import { CertificatePlate } from "@/components/certificate/CertificatePlate";
 import {
@@ -18,6 +18,36 @@ import {
 import type { CertificateFieldConfig, CertificateFormValues } from "@/types/certificate";
 
 type ExportFormat = "png" | "pdf";
+
+const FORM_PANEL_WIDTH_KEY = "elm-certificate:form-panel-width";
+const DEFAULT_FORM_WIDTH = 396;
+const MIN_FORM_WIDTH = 320;
+const MAX_FORM_WIDTH = 720;
+const MIN_PREVIEW_WIDTH = 360;
+const GRID_GAP = 20;
+const SPLITTER_WIDTH = 10;
+const HORIZONTAL_PADDING = 40;
+const KEYBOARD_STEP = 24;
+
+function loadFormPanelWidth(): number | null {
+  try {
+    const raw = window.localStorage.getItem(FORM_PANEL_WIDTH_KEY);
+    if (!raw) return null;
+
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveFormPanelWidth(width: number): void {
+  try {
+    window.localStorage.setItem(FORM_PANEL_WIDTH_KEY, String(Math.round(width)));
+  } catch {
+    // A lost panel width is harmless.
+  }
+}
 
 const inputClassName =
   "h-[38px] w-full rounded-md border border-line-strong bg-surface px-2.5 text-[13px] text-ink outline-none transition focus:border-accent focus:ring-[3px] focus:ring-accent-soft";
@@ -42,7 +72,7 @@ function CertificateField({
   }
 
   return (
-    <label className={`grid gap-1.5 ${field.fullWidth ? "col-span-2" : ""}`}>
+    <label className={`form-field grid gap-1.5 ${field.fullWidth ? "form-field--full" : ""}`}>
       <span className="text-[11.5px] font-medium text-muted">{field.label}</span>
       <input
         id={field.key}
@@ -67,15 +97,22 @@ export function CertificateWorkspace(): React.JSX.Element {
   const [restored, setRestored] = useState(false);
   const [pendingFormat, setPendingFormat] = useState<ExportFormat | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [formWidth, setFormWidth] = useState(DEFAULT_FORM_WIDTH);
+  const [dragging, setDragging] = useState(false);
+
+  const workspaceRef = useRef<HTMLElement | null>(null);
+  const formRef = useRef<HTMLElement | null>(null);
 
   const yearsOfService = calculateYearsOfService(values.engagementDate, values.retirementDate);
 
   useEffect(() => {
     const stored = loadFormValues();
+    const storedWidth = loadFormPanelWidth();
 
     // Restoring after mount keeps server and client markup identical.
     startTransition(() => {
       setValues(stored ?? { ...EMPTY_FORM_VALUES, dateIssued: todayIsoValue() });
+      if (storedWidth !== null) setFormWidth(storedWidth);
       setRestored(true);
     });
   }, []);
@@ -86,6 +123,69 @@ export function CertificateWorkspace(): React.JSX.Element {
 
   function updateField(key: CertificateFieldConfig["key"], value: string): void {
     setValues((current) => ({ ...current, [key]: value }));
+  }
+
+  /** Keeps the form panel between its minimum and the space the preview needs. */
+  function clampFormWidth(width: number): number {
+    const workspace = workspaceRef.current;
+    const available = (workspace?.clientWidth ?? MAX_FORM_WIDTH) - HORIZONTAL_PADDING;
+    const maxByPreview = available - SPLITTER_WIDTH - GRID_GAP * 2 - MIN_PREVIEW_WIDTH;
+    const upper = Math.max(MIN_FORM_WIDTH, Math.min(MAX_FORM_WIDTH, maxByPreview));
+
+    return Math.round(Math.min(Math.max(width, MIN_FORM_WIDTH), upper));
+  }
+
+  function applyFormWidth(width: number): void {
+    const next = clampFormWidth(width);
+    setFormWidth(next);
+    saveFormPanelWidth(next);
+  }
+
+  function handlePointerDown(event: React.PointerEvent<HTMLButtonElement>): void {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDragging(true);
+  }
+
+  function handlePointerMove(event: React.PointerEvent<HTMLButtonElement>): void {
+    if (!dragging) return;
+
+    const formLeft = formRef.current?.getBoundingClientRect().left;
+    if (formLeft === undefined) return;
+
+    setFormWidth(clampFormWidth(event.clientX - formLeft));
+  }
+
+  function handlePointerUp(event: React.PointerEvent<HTMLButtonElement>): void {
+    if (!dragging) return;
+
+    event.currentTarget.releasePointerCapture(event.pointerId);
+    setDragging(false);
+    saveFormPanelWidth(formWidth);
+  }
+
+  function handleSplitterKeyDown(event: React.KeyboardEvent<HTMLButtonElement>): void {
+    const deltas: Record<string, number> = {
+      ArrowLeft: -KEYBOARD_STEP,
+      ArrowRight: KEYBOARD_STEP,
+    };
+
+    if (event.key === "Home") {
+      event.preventDefault();
+      applyFormWidth(MIN_FORM_WIDTH);
+      return;
+    }
+
+    if (event.key === "End") {
+      event.preventDefault();
+      applyFormWidth(MAX_FORM_WIDTH);
+      return;
+    }
+
+    const delta = deltas[event.key];
+    if (delta === undefined) return;
+
+    event.preventDefault();
+    applyFormWidth(formWidth + delta);
   }
 
   function certificateFileName(): string {
@@ -125,8 +225,17 @@ export function CertificateWorkspace(): React.JSX.Element {
   }
 
   return (
-    <main className="mx-auto grid w-full max-w-[1560px] items-start gap-5 px-5 pt-5 pb-10 lg:grid-cols-[396px_minmax(0,1fr)]">
-      <section className="rounded-[10px] border border-line bg-surface shadow-card">
+    <main
+      ref={workspaceRef}
+      style={{ "--form-width": `${formWidth}px` } as React.CSSProperties}
+      className={`workspace mx-auto w-full max-w-[1800px] items-start px-5 pt-5 pb-10 ${
+        dragging ? "cursor-col-resize select-none" : ""
+      }`}
+    >
+      <section
+        ref={formRef}
+        className="workspace__form min-w-0 rounded-[10px] border border-line bg-surface shadow-card"
+      >
         <div className="border-b border-line px-4.5 py-4">
           <h2 className="text-[13.5px] font-semibold">Recipient details</h2>
           <p className="mt-0.5 text-[11.5px] text-muted">The preview updates as you type.</p>
@@ -138,7 +247,7 @@ export function CertificateWorkspace(): React.JSX.Element {
               <p className="mb-2.5 text-[10.5px] font-semibold tracking-[0.11em] text-faint uppercase">
                 {group.label}
               </p>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="form-fields">
                 {group.fields.map((field) => (
                   <CertificateField
                     key={field.key}
@@ -148,7 +257,7 @@ export function CertificateWorkspace(): React.JSX.Element {
                   />
                 ))}
                 {group.label === "Service" ? (
-                  <label className="col-span-2 grid gap-1.5">
+                  <label className="form-field form-field--full grid gap-1.5">
                     <span className="text-[11.5px] font-medium text-muted">Years of service</span>
                     <input
                       readOnly
@@ -172,8 +281,26 @@ export function CertificateWorkspace(): React.JSX.Element {
         </p>
       </section>
 
-      <section className="rounded-[10px] border border-line bg-surface shadow-card">
-        <div className="flex items-center gap-2.5 border-b border-line px-4.5 py-4">
+      <button
+        type="button"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize the form and certificate preview panels"
+        aria-valuemin={MIN_FORM_WIDTH}
+        aria-valuemax={MAX_FORM_WIDTH}
+        aria-valuenow={formWidth}
+        data-dragging={dragging}
+        className="workspace__splitter"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        onDoubleClick={() => applyFormWidth(DEFAULT_FORM_WIDTH)}
+        onKeyDown={handleSplitterKeyDown}
+      />
+
+      <section className="min-w-0 rounded-[10px] border border-line bg-surface shadow-card">
+        <div className="flex flex-wrap items-center gap-2.5 border-b border-line px-4.5 py-4">
           <div>
             <h2 className="text-[13.5px] font-semibold">Certificate preview</h2>
             <p className="mt-0.5 text-[11.5px] text-muted">Exactly what gets exported.</p>
@@ -204,7 +331,7 @@ export function CertificateWorkspace(): React.JSX.Element {
           </div>
         </div>
 
-        <div className="grid place-items-center rounded-b-[10px] bg-sunken p-6">
+        <div className="grid place-items-center rounded-b-[10px] bg-sunken p-6 2xl:p-10">
           <CertificatePlate values={values} />
         </div>
       </section>

@@ -37,7 +37,7 @@ export function CertificatePlate({ values }: CertificatePlateProps): React.JSX.E
       <h2 className="cert-abs cert-title cert-title-line1">{CERTIFICATE_COPY.titleLines[0]}</h2>
       <h2 className="cert-abs cert-title cert-title-line2">{CERTIFICATE_COPY.titleLines[1]}</h2>
 
-      <p className="cert-abs cert-awarded">{CERTIFICATE_COPY.awardedTo}</p>
+      <p className="cert-abs cert-awarded">{CERTIFICATE_COPY.presentedTo}</p>
       <p className="cert-abs cert-name">{values.recipientName}</p>
       <p className="cert-abs cert-id">{values.idNumber}</p>
 

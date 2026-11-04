@@ -46,7 +46,7 @@ export const EMPTY_FORM_VALUES: CertificateFormValues = {
 
 export const CERTIFICATE_COPY = {
   titleLines: ["SERVICE EXCELLENCE", "RECOGNITION"],
-  awardedTo: "Awarded to",
+  presentedTo: "Presented to",
   engagementLabel: "Engagement date",
   retirementLabel: "Retirement date",
   body: [
