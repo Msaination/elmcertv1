@@ -156,8 +156,11 @@
   font-weight: 700;
   line-height: 1;
   text-align: center;
-  color: rgba(250, 253, 250, 0.72);
+  color: #dde9e2;
   -webkit-text-stroke: 1px rgba(0, 88, 38, 0.28);
+  text-shadow:
+    0 0.25cqw 0.4cqw rgba(45, 52, 47, 0.35),
+    0 0.55cqw 1cqw rgba(45, 52, 47, 0.22);
   paint-order: stroke fill;
   pointer-events: none;
 }
